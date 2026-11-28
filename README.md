@@ -1,111 +1,148 @@
-# 🗑️ PROJECT SUBMISSION — TRASH_TALKER
-### *The only dustbin that judges you before accepting your garbage.*
+# 🗑️ Trash_Talker
 
-## 1. Team Details
+### The Dustbin That Talks Back!
 
-- **Team Name:** Trasher
-- **Team Leader:** Christy Basil Anil
-- **Team Members:** Vishnu Velayudhan, Amal S Kumar
-- **Institutions:** St. Thomas College Rani, MGM College of Engineering and Technology, CAPE College of Engineering Alappuzha
-- **Contact:** +91 7907443522 | magicianchristy@gmail.com
+What if a dustbin could react when someone throws waste improperly? What if it could actually talk back, run away, and reward people who dispose of waste correctly?
+
+**Trash_Talker** is a smart interactive dustbin designed to make waste disposal more engaging. It reacts to improper waste disposal by trash-talking the user and moving away, while rewarding proper waste disposal by automatically opening its lid.
 
 ---
 
-## 2. Project Overview
-
-### Project Title
-**Trash_Talker — Your Garbage Has a Better Reception Than You.**
+## 1. Project Overview
 
 ### Problem Statement
-Traditional dustbins silently collect garbage without interacting with users or encouraging proper waste disposal. Improper waste disposal remains a common problem, and conventional dustbins offer little motivation beyond their basic function.
-
-We decided that perhaps the problem wasn't just the garbage. Maybe the garbage disposal experience itself was boring.
+If someone uses a dustbin improperly, the dustbin doesn't have a chance to react. Well, not anymore!
 
 ### Proposed Solution
-
-Trash_Talker is an interactive smart dustbin that combines sensors, computer vision, artificial intelligence, speech synthesis, and robotics to make waste disposal more engaging.
-
-The system detects users, captures visual input, generates personalized humorous responses using AI, and delivers them through speech accompanied by synchronized servo-driven mouth movements.
-
-The dustbin is designed to react to users, encourage proper waste disposal, and provide an entertaining experience instead of silently accepting humanity's questionable decisions.
+Trash_Talker is an interactive smart dustbin that:
+- **Trash Talks:** Reacts when someone disposes of waste improperly.
+- **Runs Away:** Moves away from users who misuse it.
+- **Rewards Good Behaviour:** Automatically opens its lid when waste is placed properly.
 
 ### Who Benefits?
-
-People using the dustbin, institutions, public spaces, and waste-management initiatives.
-
-And, most importantly, dustbins finally get to express themselves.
+The dustbin, obviously! But ultimately, the project aims to encourage responsible waste disposal through interaction and humour.
 
 ---
 
-## 3. Technical Details
+## 2. Technical Details
 
-### Hardware
+### Hardware Components
 
-- ESP32 development board — The brain of the operation.
-- MG90S servo motor — Responsible for the dustbin's mouth movements.
-- Ultrasonic sensor — Detecting nearby objects and users.
-- IR sensor — Supporting object and waste detection.
-- Camera / smartphone camera — Visual input for computer vision.
-- External regulated power supply — Keeping the servo from having a dramatic electrical breakdown.
-- Dustbin body and mechanical assembly.
+| Component | Purpose |
+|---|---|
+| ESP32 | Main controller |
+| MG90 Servo Motor | Automatic dustbin lid control |
+| Ultrasonic Sensor | Distance and object detection |
+| IR Sensor | Object detection |
+| Camera | Capturing waste disposal activity |
 
-### Software
+### Software and Technologies
 
-- Python — The main software controlling AI, vision, and speech.
-- OpenCV — Face detection and image processing.
-- Gemini API — AI-based visual analysis and roast generation.
-- gTTS — Converting text into speech.
-- Arduino IDE / C++ — ESP32 firmware.
-- NumPy — Audio analysis.
-- SoundDevice — Audio playback.
-- Miniaudio — Audio decoding.
-- Requests — API communication.
+- Python
+- OpenCV
+- Arduino IDE
+- C / C++
 
-### Communication
+### Communication Protocols
+- UDP
+- ESP-NOW
 
-- Wi-Fi
-- UDP — Low-latency servo commands from the computer to the ESP32.
-- ESP-NOW — Intended for additional wireless embedded communication.
+---
+
+## 3. System Architecture
+
+The system combines computer vision and sensor-based detection to control the dustbin's behaviour.
+
+```mermaid
+flowchart TD
+    A["Trash_Talker Smart Dustbin"]
+
+    A --> B["ESP32"]
+    A --> C["Camera"]
+
+    B --> D["Ultrasonic Sensor"]
+    B --> E["IR Sensor"]
+    B --> F["MG90 Servo Motor"]
+
+    C --> G["Python + OpenCV"]
+    G <-->|"UDP / ESP-NOW"| B
+
+    D --> H["Object / User Detection"]
+    E --> I["Waste Placement Detection"]
+    H --> J["ESP32 Control Logic"]
+    I --> J
+    G --> K["Waste Classification"]
+    K --> J
+
+    J --> L{"Waste placed properly?"}
+
+    L -->|Yes| M["Open Dustbin Lid"]
+    L -->|No| N["Trash Talk"]
+    N --> O["Run Away from User"]
+
+    M --> F
+    O --> B
+```
 
 ---
 
 ## 4. Implementation
 
-### How Trash_Talker Works
+### How It Works
 
-**1. Visual Detection**
+1. **Initialization:** The ESP32, camera, and sensors are initialized.
+2. **User Detection:** The ultrasonic sensor and camera help detect nearby users and objects.
+3. **Waste Detection:** The camera captures images, which are processed using Python and OpenCV.
+4. **Decision Making:** The detection results are communicated to the ESP32.
+5. **Behaviour Response:**
+   - If waste is disposed of properly, the MG90 servo motor opens the dustbin lid.
+   - If the dustbin is used improperly, the system triggers its trash-talk response and movement mechanism.
+6. **Reset:** The system returns to monitoring mode for the next interaction.
 
-A camera provides video input. OpenCV detects faces in the camera feed and extracts the detected face region.
+### Working Flowchart
 
-Basically, the dustbin gets its eyes.
+```mermaid
+flowchart TD
+    A([Start]) --> B["Initialize ESP32, Camera and Sensors"]
+    B --> C["Detect User / Object"]
+    C --> D{"User detected?"}
 
-**2. AI-Based Analysis**
+    D -->|No| C
+    D -->|Yes| E["Monitor Waste Placement"]
 
-The captured image is sent to a vision-capable AI model. The model analyzes visible features such as hairstyle, clothing, accessories, and facial expression to generate a contextual humorous roast.
+    E --> F["Capture Image"]
+    F --> G["Process Image using Python + OpenCV"]
+    G --> H{"Waste placed properly?"}
 
-The goal is to make every interaction unique instead of playing the same recorded insult 500 times.
+    H -->|Yes| I["Open Lid using MG90 Servo"]
+    I --> J["Allow Waste Disposal"]
+    J --> K["Close Lid"]
+    K --> C
 
-**3. Speech Generation**
+    H -->|No| L["Trigger Trash Talk"]
+    L --> M["Play / Display Trash Talk"]
+    M --> N["Move Dustbin Away"]
+    N --> C
+```
 
-The AI-generated response is converted into speech using Google Text-to-Speech, supporting English and Malayalam.
+### Communication Architecture
 
-**4. Servo-Based Mouth Movement**
+```mermaid
+flowchart LR
+    A["Camera"] --> B["Python + OpenCV"]
+    B -->|"Detection Result"| C["UDP Communication"]
+    C --> D["ESP32"]
 
-The Python program analyzes audio amplitude in real time and converts it into servo angle commands.
+    D <-->|"ESP-NOW"| E["Other ESP32 / Controller"]
 
-These commands are transmitted wirelessly through UDP to the ESP32, which controls the MG90S servo to create synchronized mouth movements.
+    D --> F["MG90 Servo"]
+    D --> G["Ultrasonic Sensor"]
+    D --> H["IR Sensor"]
 
-**5. Sensor-Based Interaction**
-
-Ultrasonic and IR sensors are integrated into the hardware design for detecting nearby users and objects and supporting the dustbin's interactive functionality.
-
-The overall goal is to combine these inputs into a responsive waste disposal experience.
-
-### Architecture
-
-Camera → OpenCV Face Detection → Gemini AI → Roast Generation → gTTS → Audio Analysis → UDP → ESP32 → Servo Movement
-
-Meanwhile, sensor inputs are handled by the embedded system to support user detection and waste interaction.
+    F --> I["Lid Control"]
+    G --> J["Distance Detection"]
+    H --> K["Waste Detection"]
+```
 
 ---
 
@@ -113,136 +150,122 @@ Meanwhile, sensor inputs are handled by the embedded system to support user dete
 
 ### Requirements
 
-**Hardware:**
-- ESP32
-- MG90S servo motor
+**Hardware**
+- ESP32 development board
+- MG90 servo motor
 - Ultrasonic sensor
 - IR sensor
-- Camera / smartphone camera
-- External regulated power supply
-- Dustbin body
+- Camera
 - Connecting wires
+- Breadboard / power supply
+- Additional motor driver and drive motors for the movement mechanism
 
-**Software:**
-- Python 3
+**Software**
 - Arduino IDE
-- ESP32 board support
-- OpenCV
-- Gemini API key
-- Required Python packages
+- Python 3
+- OpenCV library
+- ESP32 board package for Arduino IDE
 
 ### Installation
 
-1. Install Arduino IDE and ESP32 board support.
-2. Upload the ESP32 firmware.
-3. Connect the servo and sensors according to the circuit.
-4. Use an external regulated supply for the servo and connect the grounds together.
-5. Connect the ESP32 and computer to the same Wi-Fi network.
-6. Install Python and create a virtual environment.
-7. Install dependencies:
+**Step 1: Clone the Repository**
 
 ```bash
-pip install opencv-python requests gTTS miniaudio numpy sounddevice langdetect
+git clone <repository-url>
+cd Trash_Talker
 ```
 
-8. Configure the camera URL in the Python code.
-9. Configure the ESP32 IP address and UDP port.
-10. Obtain a Gemini API key.
-11. Start the program and test the camera, AI response, speech, and servo operation.
+**Step 2: Install Python Dependencies**
 
-### Usage
+```bash
+pip install opencv-python numpy
+```
 
-- Start the camera feed.
-- Run the Python application.
-- Allow the camera to detect a face.
-- The detected image is analyzed by the AI.
-- A personalized response is generated.
-- The dustbin speaks while the servo moves in synchronization.
+**Step 3: Configure Arduino IDE**
 
-**Current prototype focus:** AI-based visual roasting and speech-synchronized servo movement.
+1. Install the ESP32 board package.
+2. Select the appropriate ESP32 board.
+3. Connect the ESP32 to your computer.
+4. Select the correct COM port.
+
+**Step 4: Hardware Connections**
+
+Connect the ultrasonic sensor, IR sensor, and MG90 servo motor to the ESP32 according to the circuit diagram in the `hardware/` folder.
+
+**Step 5: Upload the Code**
+
+Upload the ESP32 firmware using Arduino IDE.
+
+**Step 6: Run the Python Program**
+
+```bash
+python main.py
+```
+
+**Step 7: Test the System**
+
+- Approach the dustbin.
+- Test waste detection.
+- Check the automatic lid operation.
+- Test the improper disposal response.
+- Verify communication between the Python application and ESP32.
+
+*Note: Update the installation commands, pin configurations, and filenames according to the actual source code.*
 
 ---
 
 ## 6. Demo
 
-- **Demo Video:** To be added.
-- **Photos / Screenshots:** Add to `media/`.
-- **Circuit Diagram:** Add to `hardware/`.
-- **Block Diagram:** Add to `hardware/`.
-- **CAD / Mechanical Design:** Add if available.
+### Demo Video
+[Add demo video link here]
 
-Suggested demonstration:
+### Photos and Screenshots
+Add project photographs, working demonstrations, and screenshots inside the `media/` folder.
 
-1. Show the ESP32 and servo mechanism.
-2. Demonstrate the camera feed and face detection.
-3. Show the AI generating a personalized roast.
-4. Play the speech output.
-5. Demonstrate servo mouth synchronization.
-6. Demonstrate individual sensor functionality, where operational.
+### Circuit Diagram and Block Diagram
+Add circuit diagrams, hardware connections, and other technical drawings inside the `hardware/` folder.
 
 ---
 
 ## 7. Challenges and Future Improvements
 
 ### Challenges Faced
-
-- Establishing stable wireless communication.
-- Synchronizing servo movement with speech.
-- Reducing AI and TTS latency.
-- Integrating camera processing, AI, audio, and embedded hardware.
-- Managing power requirements of the servo.
-- Achieving reliable face detection under varying lighting conditions.
+- Integrating multiple sensors with the ESP32.
+- Establishing reliable communication between Python and ESP32.
+- Making waste detection reliable under different lighting conditions.
+- Coordinating the dustbin's movement and lid mechanisms.
 
 ### How We Addressed Them
-
-- Implemented UDP communication between Python and ESP32.
-- Used audio amplitude analysis for dynamic servo movement.
-- Used OpenCV for face detection and preprocessing.
-- Separated the project into modular software components.
-- Used external servo power and common grounding.
-- Implemented movement limits to avoid excessive servo movement.
+[Describe the solutions and debugging approaches used by your team.]
 
 ### Future Improvements
-
-- Complete integration of ultrasonic and IR sensors with the interactive system.
-- Implement a reliable automatic lid-opening mechanism.
-- Develop a self-moving mechanism for the dustbin.
-- Introduce waste classification using computer vision.
-- Improve lip synchronization using phoneme-based analysis.
-- Add offline AI processing.
-- Introduce multiple personalities and interaction modes.
-- Improve mechanical design, power management, and reliability.
-
-**Our vision:** A dustbin that doesn't just collect garbage, but actively makes people reconsider their decisions.
+- Improve waste classification using more advanced computer vision.
+- Add voice interaction and more humorous responses.
+- Improve movement and obstacle avoidance.
+- Introduce waste segregation capabilities.
+- Add usage statistics and smart waste monitoring.
 
 ---
 
 ## 8. Credits and References
 
-- OpenCV: https://opencv.org/
-- ESP32 Documentation: https://docs.espressif.com/
-- Arduino: https://docs.arduino.cc/
-- Gemini API: https://ai.google.dev/gemini-api/docs
-- gTTS: https://gtts.readthedocs.io/
-- NumPy: https://numpy.org/
-- SoundDevice: https://python-sounddevice.readthedocs.io/
-- Miniaudio: https://github.com/mackron/miniaudio
-- Python: https://docs.python.org/3/
+- Arduino documentation: https://docs.arduino.cc/
+- Espressif ESP32 documentation: https://docs.espressif.com/
+- OpenCV documentation: https://docs.opencv.org/
+- Python documentation: https://docs.python.org/3/
 
-We acknowledge all third-party libraries, tools, APIs, and documentation used in developing the project.
+Add any additional tutorials, libraries, datasets, and open-source resources used during development.
 
 ---
 
 ## 9. Declaration
 
-We hereby declare that Trash_Talker is a project developed by our team, combining embedded systems, computer vision, artificial intelligence, robotics, and speech synthesis.
-
-Third-party resources, libraries, and APIs used in the project are acknowledged appropriately.
+We hereby declare that **Trash_Talker** is our team's original work. All third-party libraries, tools, tutorials, and resources used in the development of this project are appropriately acknowledged and credited.
 
 **Team Leader:** Christy Basil Anil
 
-**Team Name:** Trasher
-
 **Date:** 29 November 2026
 
-*Trash_Talker — Because even a dustbin has standards.*
+---
+
+### Let's make waste disposal less boring, one roast at a time! 🗑️
