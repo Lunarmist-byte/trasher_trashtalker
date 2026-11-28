@@ -2,7 +2,6 @@
 #include <WebServer.h>
 #include <DNSServer.h>
 
-// Open Wi-Fi Access Point (no password)
 const char* ssid = "ESP32_Rover";
 
 const byte DNS_PORT = 53;
@@ -10,17 +9,16 @@ IPAddress apIP(192, 168, 4, 1);
 DNSServer dnsServer;
 WebServer server(80);
 
-// L298N Motor Driver Pins
-const int ENA = 32;  // Left motors speed (PWM)
-const int IN1 = 26;  // Left motors direction 1
-const int IN2 = 27;  // Left motors direction 2
-const int IN3 = 14;  // Right motors direction 1
-const int IN4 = 12;  // Right motors direction 2
-const int ENB = 33;  // Right motors speed (PWM)
+// Current L298N Pins
+const int ENA = 32;
+const int IN1 = 26;
+const int IN2 = 18;
+const int IN3 = 14;
+const int IN4 = 19;
+const int ENB = 33;
 
-int carSpeed = 200;  // Default speed (0 to 255)
+int carSpeed = 240;
 
-// Mobile-friendly D-Pad & Speed Slider Web Page
 const char INDEX_HTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html>
@@ -34,100 +32,122 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
       color: #ffffff;
       text-align: center;
       margin: 0;
-      padding: 20px;
+      padding: 15px;
+      touch-action: none;
       user-select: none;
       -webkit-user-select: none;
     }
-    h2 { margin-bottom: 10px; }
     .pad {
       display: grid;
       grid-template-columns: repeat(3, 90px);
       grid-gap: 12px;
       justify-content: center;
-      margin: 25px auto;
+      margin: 15px auto;
     }
     button {
       width: 90px;
-      height: 90px;
-      font-size: 24px;
+      height: 85px;
+      font-size: 20px;
       font-weight: bold;
       border: none;
-      border-radius: 16px;
+      border-radius: 14px;
       background: #2979ff;
       color: white;
-      touch-action: manipulation;
     }
-    button:active { background: #00b0ff; transform: scale(0.95); }
+    button:active { opacity: 0.7; transform: scale(0.95); }
     .stop { background: #e53935; }
-    .stop:active { background: #ff5252; }
     .empty { visibility: hidden; }
-    .slider-box { margin-top: 20px; }
-    input[type=range] { width: 260px; height: 30px; }
+    .test-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 140px);
+      grid-gap: 10px;
+      justify-content: center;
+      margin-top: 15px;
+    }
+    .test-btn {
+      width: 140px;
+      height: 55px;
+      font-size: 16px;
+      background: #ff9100;
+      color: #000;
+    }
   </style>
 </head>
 <body>
-  <h2>ESP32 4WD Rover</h2>
+  <h3>ESP32 4WD Rover</h3>
+  <div id="status" style="color:#00e676;">Ready</div>
+
   <div class="pad">
     <button class="empty"></button>
-    <button onpointerdown="sendCmd('F')" onpointerup="sendCmd('S')" onpointerleave="sendCmd('S')">&#9650;</button>
+    <button id="btnF">FWD</button>
     <button class="empty"></button>
 
-    <button onpointerdown="sendCmd('L')" onpointerup="sendCmd('S')" onpointerleave="sendCmd('S')">&#9664;</button>
-    <button class="stop" onclick="sendCmd('S')">STOP</button>
-    <button onpointerdown="sendCmd('R')" onpointerup="sendCmd('S')" onpointerleave="sendCmd('S')">&#9654;</button>
+    <button id="btnL">LEFT</button>
+    <button class="stop" id="btnS">STOP</button>
+    <button id="btnR">RIGHT</button>
 
     <button class="empty"></button>
-    <button onpointerdown="sendCmd('B')" onpointerup="sendCmd('S')" onpointerleave="sendCmd('S')">&#9660;</button>
+    <button id="btnB">BACK</button>
     <button class="empty"></button>
   </div>
 
-  <div class="slider-box">
-    <label>Speed: <span id="spdVal">200</span></label><br>
-    <input type="range" min="100" max="255" value="200" oninput="setSpeed(this.value)">
+  <h4>Hold to Test Single Pin (Full Power)</h4>
+  <div class="test-grid">
+    <button class="test-btn" id="t1">Test IN1 (26)</button>
+    <button class="test-btn" id="t3">Test IN3 (14)</button>
+    <button class="test-btn" id="t2">Test IN2 (18)</button>
+    <button class="test-btn" id="t4">Test IN4 (19)</button>
   </div>
 
   <script>
     function sendCmd(c) {
+      document.getElementById('status').innerText = 'Cmd: ' + c;
       fetch('/cmd?c=' + c).catch(() => {});
     }
-    function setSpeed(v) {
-      document.getElementById('spdVal').innerText = v;
-      fetch('/speed?v=' + v).catch(() => {});
+    function bindBtn(id, cmd) {
+      const el = document.getElementById(id);
+      el.addEventListener('touchstart', (e) => { e.preventDefault(); sendCmd(cmd); }, {passive: false});
+      el.addEventListener('touchend',   (e) => { e.preventDefault(); sendCmd('S'); }, {passive: false});
+      el.addEventListener('mousedown',  () => sendCmd(cmd));
+      el.addEventListener('mouseup',    () => sendCmd('S'));
     }
+    bindBtn('btnF', 'F');
+    bindBtn('btnB', 'B');
+    bindBtn('btnL', 'L');
+    bindBtn('btnR', 'R');
+    bindBtn('t1', '1');
+    bindBtn('t2', '2');
+    bindBtn('t3', '3');
+    bindBtn('t4', '4');
+    document.getElementById('btnS').addEventListener('click', () => sendCmd('S'));
   </script>
 </body>
 </html>
 )rawliteral";
 
-void driveMotors(int leftSpeed, int rightSpeed) {
-  if (leftSpeed > 0) {
-    digitalWrite(IN1, HIGH);
-    digitalWrite(IN2, LOW);
-  } else if (leftSpeed < 0) {
-    digitalWrite(IN1, LOW);
-    digitalWrite(IN2, HIGH);
-  } else {
-    digitalWrite(IN1, LOW);
-    digitalWrite(IN2, LOW);
-  }
-
-  if (rightSpeed > 0) {
-    digitalWrite(IN3, HIGH);
-    digitalWrite(IN4, LOW);
-  } else if (rightSpeed < 0) {
-    digitalWrite(IN3, LOW);
-    digitalWrite(IN4, HIGH);
-  } else {
-    digitalWrite(IN3, LOW);
-    digitalWrite(IN4, LOW);
-  }
-
-  analogWrite(ENA, abs(leftSpeed));
-  analogWrite(ENB, abs(rightSpeed));
+void stopRover() {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, LOW);
+  digitalWrite(ENA, LOW);
+  digitalWrite(ENB, LOW);
 }
 
-void stopRover() {
-  driveMotors(0, 0);
+void setMotors(int in1, int in2, int in3, int in4, int spd) {
+  stopRover();
+  delay(5);
+  digitalWrite(IN1, in1);
+  digitalWrite(IN2, in2);
+  digitalWrite(IN3, in3);
+  digitalWrite(IN4, in4);
+  if (spd >= 250) {
+    digitalWrite(ENA, HIGH);
+    digitalWrite(ENB, HIGH);
+  } else {
+    analogWrite(ENA, spd);
+    analogWrite(ENB, spd);
+  }
 }
 
 void handleRoot() {
@@ -135,29 +155,28 @@ void handleRoot() {
 }
 
 void handleCmd() {
-  if (server.hasArg("c")) {
+  if (server.hasArg("c") && server.arg("c").length() > 0) {
     char cmd = server.arg("c")[0];
     switch (cmd) {
-      case 'F': driveMotors(carSpeed, carSpeed);   break;
-      case 'B': driveMotors(-carSpeed, -carSpeed); break;
-      case 'L': driveMotors(-carSpeed, carSpeed);  break;
-      case 'R': driveMotors(carSpeed, -carSpeed);  break;
-      case 'S': stopRover();                       break;
-    }
-  }
-  server.send(200, "text/plain", "OK");
-}
+      // Main drive buttons
+      case 'F': setMotors(HIGH, LOW, HIGH, LOW, carSpeed); break;
+      case 'B': setMotors(LOW, HIGH, LOW, HIGH, carSpeed); break;
+      case 'L': setMotors(LOW, HIGH, HIGH, LOW, carSpeed); break;
+      case 'R': setMotors(HIGH, LOW, LOW, HIGH, carSpeed); break;
+      case 'S': stopRover(); break;
 
-void handleSpeed() {
-  if (server.hasArg("v")) {
-    carSpeed = constrain(server.arg("v").toInt(), 0, 255);
+      // Single-pin hardware diagnostics (Full 255 power)
+      case '1': setMotors(HIGH, LOW, LOW, LOW, 255); break; // Only IN1
+      case '2': setMotors(LOW, HIGH, LOW, LOW, 255); break; // Only IN2
+      case '3': setMotors(LOW, LOW, HIGH, LOW, 255); break; // Only IN3
+      case '4': setMotors(LOW, LOW, LOW, HIGH, 255); break; // Only IN4
+    }
   }
   server.send(200, "text/plain", "OK");
 }
 
 void setup() {
   Serial.begin(115200);
-
   pinMode(ENA, OUTPUT);
   pinMode(IN1, OUTPUT);
   pinMode(IN2, OUTPUT);
@@ -166,25 +185,18 @@ void setup() {
   pinMode(ENB, OUTPUT);
   stopRover();
 
-  // Start Open Wi-Fi AP (no password parameter = open network)
   WiFi.mode(WIFI_AP);
   WiFi.softAPConfig(apIP, apIP, IPAddress(255, 255, 255, 0));
   WiFi.softAP(ssid);
 
-  // Redirect all DNS requests to ESP32 IP to trigger Captive Portal
   dnsServer.start(DNS_PORT, "*", apIP);
-
-  // Web routes + Captive Portal OS detection probes
   server.on("/", handleRoot);
   server.on("/cmd", handleCmd);
-  server.on("/speed", handleSpeed);
-  server.on("/generate_204", handleRoot);        // Android captive portal check
-  server.on("/hotspot-detect.html", handleRoot); // Apple iOS captive portal check
-  server.on("/ncsi.txt", handleRoot);            // Windows captive portal check
-  server.onNotFound(handleRoot);                 // Catch-all redirect
-
+  server.on("/generate_204", handleRoot);
+  server.on("/hotspot-detect.html", handleRoot);
+  server.on("/ncsi.txt", handleRoot);
+  server.onNotFound(handleRoot);
   server.begin();
-  Serial.println("Captive Portal Rover Ready! Connect to Wi-Fi: ESP32_Rover");
 }
 
 void loop() {

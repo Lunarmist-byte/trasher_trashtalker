@@ -12,11 +12,14 @@ from gtts import gTTS
 
 COM_PORT = "COM10"
 BAUD_RATE = 9600
-PIPER_MODEL = os.path.join("models", "en_US-lessac-medium.onnx")
+
+EN_MODEL = os.path.join("models", "en_US-lessac-medium.onnx")
+ML_MODEL = os.path.join("models", "ml_IN-arjun-medium.onnx")
 
 IDLE_TIMEOUT = 20     # Seconds before it starts yawning
 YAWN_INTERVAL = 8     # Seconds between yawns
-YAWN_MAX_ANGLE = 120  # Wide yawn angle (adjust if your lid/servo maxes out lower or higher)
+YAWN_MAX_ANGLE = 65   # Wide yawn angle
+PLAYBACK_SPEED = 1.0  # 1.0 = normal, 1.1 = slightly faster
 
 arduino = serial.Serial(COM_PORT, BAUD_RATE, timeout=0.1)
 time.sleep(2)
@@ -32,46 +35,56 @@ def set_angle(angle):
         arduino.write(f"{angle}\n".encode())
 
 
+def is_malayalam(text):
+    return any("\u0D00" <= ch <= "\u0D7F" for ch in text)
+
+
 def generate_speech(text):
+    lang = "ml" if is_malayalam(text) else "en"
     audio_file = None
 
-    if os.path.exists(PIPER_MODEL):
-        try:
-            subprocess.run(
-                [
-                    "piper",
-                    "--model", PIPER_MODEL,
-                    "--output_file", "speech.wav"
-                ],
-                input=text,
-                text=True,
-                check=True,
-                stderr=subprocess.PIPE
-            )
-            audio_file = "speech.wav"
-        except (subprocess.CalledProcessError, FileNotFoundError) as e:
-            print(f"Piper failed ({e}). Falling back to gTTS...")
-    else:
-        print(f"Piper model not found at {PIPER_MODEL}. Falling back to gTTS...")
-
-    if audio_file is None:
-        audio_file = "speech_backup.mp3"
-        tts = gTTS(text=text, lang="en")
+    # 1. Try gTTS first (Primary)
+    try:
+        audio_file = "speech.mp3"
+        tts = gTTS(text=text, lang=lang)
         tts.save(audio_file)
+    except Exception as e:
+        print(f"gTTS failed ({e}). Falling back to Piper...")
+        audio_file = None
+
+    # 2. Backup: Piper (Offline)
+    if audio_file is None:
+        model_path = ML_MODEL if lang == "ml" else EN_MODEL
+        if not os.path.exists(model_path):
+            raise FileNotFoundError(f"gTTS failed and Piper model not found at {model_path}")
+
+        env = os.environ.copy()
+        env["PYTHONUTF8"] = "1"
+
+        subprocess.run(
+            [
+                "piper",
+                "--model", model_path,
+                "--output_file", "speech.wav"
+            ],
+            input=text.encode("utf-8"),
+            env=env,
+            check=True,
+            stderr=subprocess.PIPE
+        )
+        audio_file = "speech.wav"
 
     audio, sr = sf.read(audio_file, dtype="float32")
-
     if audio.ndim > 1:
         audio = audio.mean(axis=1)
 
-    return audio, sr
+    return audio, int(sr * PLAYBACK_SPEED)
 
 
 def make_yawn_audio(sr=22050):
     duration = 2.6
     t = np.linspace(0, duration, int(sr * duration), endpoint=False)
 
-    # Pitch rises slightly on inhale, then drops slowly on the "aaaahhh" exhale
     freq = np.where(
         t < 0.8,
         160 + 50 * (t / 0.8),
@@ -79,15 +92,12 @@ def make_yawn_audio(sr=22050):
     )
     phase = 2 * np.pi * np.cumsum(freq) / sr
 
-    # Soft vocal tone + breathy air noise
     voice = (
         0.5 * np.sin(phase)
         + 0.25 * np.sin(2 * phase)
         + 0.1 * np.sin(3 * phase)
     )
     breath = np.random.normal(0, 0.18, len(t))
-
-    # Smooth fade in, peak hold, fade out
     env = np.sin(np.pi * t / duration) ** 1.2
     yawn = (0.35 * voice + 0.2 * breath) * env
 
@@ -114,10 +124,6 @@ def play_yawn():
             outdata[:len(chunk), 0] = chunk
 
             progress = position / total_len
-
-            # 0% -> 40%: slowly open wide
-            # 40% -> 65%: hold wide at peak
-            # 65% -> 100%: slowly close back to 0
             if progress < 0.40:
                 angle = int(YAWN_MAX_ANGLE * (progress / 0.40))
             elif progress < 0.65:
@@ -171,14 +177,12 @@ def play_audio(audio, sr):
 
         end = min(position + frames, len(audio))
         chunk = audio[position:end]
-
         outdata.fill(0)
 
         if len(chunk):
             outdata[:len(chunk), 0] = chunk
 
             elapsed = time.monotonic() - start_time
-
             if elapsed >= next_change:
                 current_angle = random.randint(0, 40)
                 delay = random.uniform(0.05, 0.16)
@@ -186,7 +190,6 @@ def play_audio(audio, sr):
                 next_change = elapsed + delay
 
         position = end
-
         if position >= len(audio):
             set_angle(0)
             finished.set()
@@ -207,8 +210,8 @@ def play_audio(audio, sr):
 
 def main():
     global last_activity
-    print("TALKING DUSTBIN (CHAOTIC MODE)")
-    print("Enter text to make it speak. Type exit to stop.")
+    print("TALKING DUSTBIN (CHAOTIC MODE - gTTS PRIMARY)")
+    print("Enter English or Malayalam text. Type exit to stop.")
 
     yawn_thread = threading.Thread(target=yawn_loop, daemon=True)
     yawn_thread.start()
