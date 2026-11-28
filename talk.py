@@ -1,252 +1,304 @@
+
 import os
-import subprocess
-import random
-import threading
 import time
+import socket
+import tempfile
 
 import numpy as np
 import sounddevice as sd
-import soundfile as sf
-import serial
+import miniaudio
+
 from gtts import gTTS
-
-COM_PORT = "COM10"
-BAUD_RATE = 9600
-
-EN_MODEL = os.path.join("models", "en_US-lessac-medium.onnx")
-ML_MODEL = os.path.join("models", "ml_IN-arjun-medium.onnx")
-
-IDLE_TIMEOUT = 20     # Seconds before it starts yawning
-YAWN_INTERVAL = 8     # Seconds between yawns
-YAWN_MAX_ANGLE = 65   # Wide yawn angle
-PLAYBACK_SPEED = 1.0  # 1.0 = normal, 1.1 = slightly faster
-
-arduino = serial.Serial(COM_PORT, BAUD_RATE, timeout=0.1)
-time.sleep(2)
-
-serial_lock = threading.Lock()
-is_speaking = threading.Event()
-stop_app = threading.Event()
-last_activity = time.monotonic()
+from langdetect import detect, LangDetectException
 
 
-def set_angle(angle):
-    with serial_lock:
-        arduino.write(f"{angle}\n".encode())
+# =========================================================
+# CONFIGURATION
+# =========================================================
+
+ESP32_IP = "192.168.13.75"
+ESP32_PORT = 4210
+ESP32_ADDRESS = (ESP32_IP, ESP32_PORT)
+
+SAMPLE_RATE = 24000
+CHUNK_SIZE = 512
+
+PLAYBACK_SPEED = 0.90
+
+MIN_ANGLE = 0
+MAX_ANGLE = 40
+
+SILENCE_THRESHOLD = 0.008
+MIN_ACTIVE_ANGLE = 12
+SMOOTHING = 0.55
+
+udp_socket = socket.socket(
+    socket.AF_INET,
+    socket.SOCK_DGRAM
+)
 
 
-def is_malayalam(text):
-    return any("\u0D00" <= ch <= "\u0D7F" for ch in text)
+# =========================================================
+# SERVO COMMUNICATION
+# =========================================================
 
+def send_servo_angle(angle):
 
-def generate_speech(text):
-    lang = "ml" if is_malayalam(text) else "en"
-    audio_file = None
+    angle = int(
+        max(MIN_ANGLE, min(MAX_ANGLE, angle))
+    )
 
-    # 1. Try gTTS first (Primary)
     try:
-        audio_file = "speech.mp3"
-        tts = gTTS(text=text, lang=lang)
-        tts.save(audio_file)
-    except Exception as e:
-        print(f"gTTS failed ({e}). Falling back to Piper...")
-        audio_file = None
-
-    # 2. Backup: Piper (Offline)
-    if audio_file is None:
-        model_path = ML_MODEL if lang == "ml" else EN_MODEL
-        if not os.path.exists(model_path):
-            raise FileNotFoundError(f"gTTS failed and Piper model not found at {model_path}")
-
-        env = os.environ.copy()
-        env["PYTHONUTF8"] = "1"
-
-        subprocess.run(
-            [
-                "piper",
-                "--model", model_path,
-                "--output_file", "speech.wav"
-            ],
-            input=text.encode("utf-8"),
-            env=env,
-            check=True,
-            stderr=subprocess.PIPE
+        udp_socket.sendto(
+            str(angle).encode("utf-8"),
+            ESP32_ADDRESS
         )
-        audio_file = "speech.wav"
-
-    audio, sr = sf.read(audio_file, dtype="float32")
-    if audio.ndim > 1:
-        audio = audio.mean(axis=1)
-
-    return audio, int(sr * PLAYBACK_SPEED)
+    except OSError as e:
+        print("Servo communication error:", e)
 
 
-def make_yawn_audio(sr=22050):
-    duration = 2.6
-    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
-
-    freq = np.where(
-        t < 0.8,
-        160 + 50 * (t / 0.8),
-        210 - 90 * ((t - 0.8) / (duration - 0.8))
-    )
-    phase = 2 * np.pi * np.cumsum(freq) / sr
-
-    voice = (
-        0.5 * np.sin(phase)
-        + 0.25 * np.sin(2 * phase)
-        + 0.1 * np.sin(3 * phase)
-    )
-    breath = np.random.normal(0, 0.18, len(t))
-    env = np.sin(np.pi * t / duration) ** 1.2
-    yawn = (0.35 * voice + 0.2 * breath) * env
-
-    return yawn.astype(np.float32), sr
-
-
-def play_yawn():
-    yawn_audio, sr = make_yawn_audio()
-    position = 0
-    finished = threading.Event()
-    total_len = len(yawn_audio)
-
-    def callback(outdata, frames, time_info, status):
-        nonlocal position
-        if is_speaking.is_set() or stop_app.is_set():
-            finished.set()
-            raise sd.CallbackStop
-
-        end = min(position + frames, total_len)
-        chunk = yawn_audio[position:end]
-        outdata.fill(0)
-
-        if len(chunk):
-            outdata[:len(chunk), 0] = chunk
-
-            progress = position / total_len
-            if progress < 0.40:
-                angle = int(YAWN_MAX_ANGLE * (progress / 0.40))
-            elif progress < 0.65:
-                angle = YAWN_MAX_ANGLE
-            else:
-                angle = int(YAWN_MAX_ANGLE * (1.0 - (progress - 0.65) / 0.35))
-
-            set_angle(max(0, angle))
-
-        position = end
-        if position >= total_len:
-            set_angle(0)
-            finished.set()
-            raise sd.CallbackStop
+def finish_speech():
 
     try:
+        udp_socket.sendto(
+            b"END",
+            ESP32_ADDRESS
+        )
+    except OSError:
+        pass
+
+
+# =========================================================
+# LANGUAGE DETECTION
+# =========================================================
+
+def detect_language(text):
+
+    if any(
+        "\u0D00" <= char <= "\u0D7F"
+        for char in text
+    ):
+        return "ml"
+
+    try:
+        return "ml" if detect(text) == "ml" else "en"
+
+    except (LangDetectException, Exception):
+        return "en"
+
+
+# =========================================================
+# TEXT TO SPEECH
+# =========================================================
+
+def generate_speech(text, language):
+
+    temp_file = None
+
+    try:
+
+        with tempfile.NamedTemporaryFile(
+            suffix=".mp3",
+            delete=False
+        ) as temp:
+            temp_file = temp.name
+
+        gTTS(
+            text=text,
+            lang=language,
+            slow=False
+        ).save(temp_file)
+
+        decoded = miniaudio.decode_file(
+            temp_file,
+            output_format=miniaudio.SampleFormat.FLOAT32,
+            nchannels=1,
+            sample_rate=SAMPLE_RATE
+        )
+
+        audio = np.asarray(
+            decoded.samples,
+            dtype=np.float32
+        )
+
+        if audio.size == 0:
+            raise ValueError("Empty audio generated.")
+
+        if PLAYBACK_SPEED != 1.0:
+
+            new_length = int(
+                len(audio) / PLAYBACK_SPEED
+            )
+
+            audio = np.interp(
+                np.linspace(
+                    0,
+                    len(audio) - 1,
+                    new_length
+                ),
+                np.arange(len(audio)),
+                audio
+            ).astype(np.float32)
+
+        return audio
+
+    finally:
+
+        if temp_file and os.path.exists(temp_file):
+
+            try:
+                os.remove(temp_file)
+            except OSError:
+                pass
+
+
+# =========================================================
+# AUDIO TO SERVO ANGLE
+# =========================================================
+
+def audio_to_angle(rms):
+
+    if rms < SILENCE_THRESHOLD:
+        return MIN_ANGLE
+
+    intensity = min(
+        rms / 0.12,
+        1.0
+    )
+
+    angle = MIN_ACTIVE_ANGLE + (
+        intensity * (MAX_ANGLE - MIN_ACTIVE_ANGLE)
+    )
+
+    return int(angle)
+
+
+# =========================================================
+# AUDIO PLAYBACK + SERVO SYNC
+# =========================================================
+
+def play_audio(audio):
+
+    current_angle = MIN_ANGLE
+
+    print("Speech started...")
+
+    send_servo_angle(MIN_ANGLE)
+
+    try:
+
         with sd.OutputStream(
-            samplerate=sr,
+            samplerate=SAMPLE_RATE,
             channels=1,
             dtype="float32",
-            blocksize=1024,
-            callback=callback
-        ):
-            finished.wait()
-    finally:
-        if not is_speaking.is_set():
-            set_angle(0)
+            blocksize=CHUNK_SIZE
+        ) as stream:
 
+            for start in range(
+                0,
+                len(audio),
+                CHUNK_SIZE
+            ):
 
-def yawn_loop():
-    while not stop_app.is_set():
-        idle_time = time.monotonic() - last_activity
-        if not is_speaking.is_set() and idle_time >= IDLE_TIMEOUT:
-            play_yawn()
-            for _ in range(YAWN_INTERVAL * 10):
-                if is_speaking.is_set() or stop_app.is_set():
+                chunk = audio[
+                    start:start + CHUNK_SIZE
+                ]
+
+                if len(chunk) == 0:
                     break
-                time.sleep(0.1)
-        else:
-            time.sleep(0.2)
+
+                stream.write(
+                    chunk.reshape(-1, 1)
+                )
+
+                rms = float(
+                    np.sqrt(
+                        np.mean(chunk ** 2)
+                    )
+                )
+
+                target_angle = audio_to_angle(rms)
+
+                current_angle = (
+                    SMOOTHING * current_angle
+                    + (1.0 - SMOOTHING) * target_angle
+                )
+
+                send_servo_angle(current_angle)
+
+    except Exception as e:
+
+        print("Audio playback error:", e)
+
+    finally:
+
+        send_servo_angle(MIN_ANGLE)
+        finish_speech()
+
+        print("Speech completed.")
 
 
-def play_audio(audio, sr):
-    position = 0
-    finished = threading.Event()
-    next_change = 0
-    start_time = time.monotonic()
+# =========================================================
+# SPEAK
+# =========================================================
 
-    def callback(outdata, frames, time_info, status):
-        nonlocal position, next_change
+def speak(text):
 
-        end = min(position + frames, len(audio))
-        chunk = audio[position:end]
-        outdata.fill(0)
+    if not text or not text.strip():
+        return
 
-        if len(chunk):
-            outdata[:len(chunk), 0] = chunk
+    print("\nGenerating speech...")
 
-            elapsed = time.monotonic() - start_time
-            if elapsed >= next_change:
-                current_angle = random.randint(0, 40)
-                delay = random.uniform(0.05, 0.16)
-                set_angle(current_angle)
-                next_change = elapsed + delay
+    language = detect_language(text)
 
-        position = end
-        if position >= len(audio):
-            set_angle(0)
-            finished.set()
-            raise sd.CallbackStop
+    print("Detected language:", language)
 
     try:
-        with sd.OutputStream(
-            samplerate=sr,
-            channels=1,
-            dtype="float32",
-            blocksize=512,
-            callback=callback
-        ):
-            finished.wait()
-    finally:
-        set_angle(0)
 
+        audio = generate_speech(
+            text,
+            language
+        )
+
+        play_audio(audio)
+
+    except Exception as e:
+
+        print("Speech generation error:", e)
+
+        send_servo_angle(MIN_ANGLE)
+        finish_speech()
+
+
+# =========================================================
+# MANUAL TEST
+# =========================================================
 
 def main():
-    global last_activity
-    print("TALKING DUSTBIN (CHAOTIC MODE - gTTS PRIMARY)")
-    print("Enter English or Malayalam text. Type exit to stop.")
 
-    yawn_thread = threading.Thread(target=yawn_loop, daemon=True)
-    yawn_thread.start()
+    print("TRASH_TALKER SPEECH TEST")
+    print("Type exit to stop.")
 
     try:
+
         while True:
-            text = input("\nYou: ").strip()
-            last_activity = time.monotonic()
+
+            text = input("\nEnter text: ").strip()
 
             if text.lower() == "exit":
                 break
 
-            if not text:
-                continue
-
-            is_speaking.set()
-            try:
-                print("Generating speech...")
-                audio, sr = generate_speech(text)
-
-                print("Speaking...")
-                play_audio(audio, sr)
-
-                print("Finished.")
-            finally:
-                last_activity = time.monotonic()
-                is_speaking.clear()
+            if text:
+                speak(text)
 
     except KeyboardInterrupt:
-        pass
+        print("\nStopping...")
 
     finally:
-        stop_app.set()
-        set_angle(0)
-        arduino.close()
+
+        send_servo_angle(MIN_ANGLE)
+        finish_speech()
+        udp_socket.close()
 
 
 if __name__ == "__main__":

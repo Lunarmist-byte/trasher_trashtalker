@@ -10,34 +10,30 @@ import requests
 # CONFIGURATION
 # =========================================================
 
-CAMERA_URL = "http://192.168.13.82:8080/video"
+CAMERA_URL = "http://192.168.12.34:4747/video"
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-
 API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 
-PREFERRED_MODEL = "gemini-3.8-flash"
+PREFERRED_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+]
 
-ESP32 is not configured here. This file only handles the camera and Gemini.
+PRIMARY_TIMEOUT = (3, 6)
 
-FACE_STABILITY_TIME = 1.5
-ROAST_COOLDOWN = 20
+FACE_STABILITY_TIME = 1.0
+FACE_LOST_GRACE = 1.5
+ROAST_COOLDOWN = 8
 
 MAX_CAMERA_ERRORS = 5
 CAMERA_RECONNECT_DELAY = 2
 
-GEMINI_CONNECT_TIMEOUT = 5
-GEMINI_READ_TIMEOUT = 18
-GEMINI_RETRIES = 1
-
 IMAGE_SIZE = (384, 384)
-JPEG_QUALITY = 75
-
-# =========================================================
-# SESSION
-# =========================================================
+JPEG_QUALITY = 70
 
 session = requests.Session()
+selected_model = None
 
 # =========================================================
 # FACE DETECTOR
@@ -51,10 +47,10 @@ cascade_path = os.path.join(
 face_cascade = cv2.CascadeClassifier(cascade_path)
 
 if face_cascade.empty():
-    raise RuntimeError("Could not load OpenCV face detector.")
+    raise RuntimeError("OpenCV face detector could not be loaded.")
 
 # =========================================================
-# FALLBACK ROASTS
+# LOCAL FALLBACK ROASTS
 # =========================================================
 
 FALLBACK_ROASTS = [
@@ -70,9 +66,14 @@ FALLBACK_ROASTS = [
     "Nee oru software update pole aanu. Ellarum postpone cheyyunnu.",
     "Ente lid open aakum, pakshe ninte opportunities close aakunnu.",
     "Bro, nee oru walking error message aanu.",
-    "Ninte attitude kandittu njan premium dustbin aakan decide cheythu.",
     "Aliya, ithrem confidence evide ninnanu? Return policy undo?",
-    "Ninne kandittu njan waste segregate cheyyunnath nirthi. Ellam same category."
+    "Ninne kandittu njan waste segregate cheyyunnath nirthi. Ellam same category.",
+    "Bro, assignment deadline pole aanu ninte life. Aduth varumbo mathram serious.",
+    "Ninte entry kandappo ente motherboard vare confused aayi.",
+    "Aliya, nee vannathinu shesham ente battery percentage kuranju.",
+    "Bro, nee oru software bug aanu. Restart cheythalum pokilla.",
+    "Nee class-il varunnath attendance-inu vendi mathram alle?",
+    "Bro, ninte productivity kandittu loading spinner vare tired aayi."
 ]
 
 
@@ -81,317 +82,287 @@ def fallback_roast():
 
 
 # =========================================================
-# GEMINI MODEL DISCOVERY
+# DISCOVER AVAILABLE MODELS ONCE
 # =========================================================
 
 def get_available_models():
 
     if not GEMINI_API_KEY:
-        print("GEMINI_API_KEY is missing.")
+        print("WARNING: GEMINI_API_KEY is missing.")
         return []
 
-    url = f"{API_BASE_URL}/models"
-
-    headers = {
-        "x-goog-api-key": GEMINI_API_KEY
-    }
+    print("\nDiscovering Gemini models...")
 
     try:
         response = session.get(
-            url,
-            headers=headers,
-            timeout=(5, 12)
+            f"{API_BASE_URL}/models",
+            headers={
+                "x-goog-api-key": GEMINI_API_KEY
+            },
+            timeout=(3, 6)
         )
 
         response.raise_for_status()
-
         data = response.json()
 
         available = []
 
         for model in data.get("models", []):
 
-            name = model.get("name", "")
+            name = model.get("name", "").replace("models/", "")
             methods = model.get("supportedGenerationMethods", [])
 
             if "generateContent" not in methods:
                 continue
 
-            name = name.replace("models/", "")
-
-            # Only use Flash models.
             if "flash" not in name.lower():
                 continue
 
-            # The API previously reported that this model
-            # was unavailable to new users.
-            if name == "gemini-2.5-flash":
+            # Exclude image generation models.
+            if "image" in name.lower():
                 continue
 
             available.append(name)
 
-        # Prioritize the model requested by the API error.
-        available.sort(
-            key=lambda name: (
-                name != PREFERRED_MODEL,
-                name
-            )
-        )
-
-        # Avoid trying too many models and delaying speech.
-        available = available[:3]
-
         print("\nAvailable Gemini Flash models:")
 
-        for model in available:
-            print(" -", model)
+        for name in available:
+            print(" -", name)
 
         return available
 
     except requests.exceptions.Timeout:
-        print("Gemini model discovery timed out.")
+        print("Model discovery timed out.")
 
     except requests.exceptions.RequestException as e:
-        print("Gemini model discovery failed:", e)
+        print("Model discovery failed:", e)
 
     except Exception as e:
         print("Model discovery error:", e)
 
-    # If discovery fails, still try the requested model.
-    return [PREFERRED_MODEL]
+    return []
+
+
+def select_model():
+
+    available = get_available_models()
+
+    if not available:
+        print("No usable Gemini model. Local roast mode enabled.")
+        return None
+
+    # Choose the highest-priority available model.
+    for preferred in PREFERRED_MODELS:
+
+        if preferred in available:
+            print("\nSelected Gemini model:", preferred)
+            return preferred
+
+    # Use another available text Flash model if preferred
+    # models are not listed by Google's API.
+    print("\nPreferred models unavailable.")
+    print("Using:", available[0])
+
+    return available[0]
 
 
 # =========================================================
-# GEMINI PROMPT
+# ROAST PROMPT
 # =========================================================
 
 ROAST_PROMPT = """
-You are Trash_Talker, a hilarious and savage talking dustbin.
+You are Trash_Talker, a hilarious, savage and chaotic talking dustbin.
 
-Look at the person in the image and create ONE short roast.
+Look at the person in the image and create ONE original roast.
 
 PERSONALITY:
-- Extremely funny, chaotic, sarcastic and confident.
+- Extremely funny, sarcastic and confident.
 - Speak naturally like a funny Malayali friend.
-- Use Manglish (Malayalam written in English letters) mixed
-  naturally with English.
+- Use Manglish (Malayalam written in English letters)
+  mixed naturally with English.
 - Make it sound like actual casual conversation.
-- Be creative. Avoid repetitive jokes.
+- Be creative and unpredictable.
 
 ROASTING STYLE:
-- Roast visible appearance, facial expression, pose,
-  clothing or other visible details when appropriate.
-- You can also use relatable jokes about college,
-  assignments, exams, procrastination, attitude,
-  technology, daily life and absurd situations.
-- You are allowed to make exaggerated fictional jokes,
-  but do not present invented personal information as fact.
+- Roast visible expressions, pose, clothing or appearance
+  when appropriate.
+- Also use jokes about college, assignments, exams,
+  procrastination, technology, daily life and absurd situations.
 - Do not make every roast about appearance.
-- Do not mention that you are an AI.
-- Do not describe the image.
-- Do not give explanations or introductions.
-- Do not use formal Malayalam.
-- Avoid serious or hateful insults.
+- Do not assume personal facts that are not visible.
+- Exaggerated fictional jokes are allowed.
+- Do not make hateful or discriminatory remarks.
 
 OUTPUT:
-Return only ONE short roast.
-Maximum 2 sentences.
-Make it genuinely funny.
+- Only ONE roast.
+- Maximum 25 words.
+- No introduction.
+- No explanation.
+- No quotation marks.
+- No formal Malayalam.
 """
+
+
+# =========================================================
+# IMAGE ENCODING
+# =========================================================
+
+def make_image_data(face_image):
+
+    resized = cv2.resize(
+        face_image,
+        IMAGE_SIZE,
+        interpolation=cv2.INTER_AREA
+    )
+
+    success, encoded = cv2.imencode(
+        ".jpg",
+        resized,
+        [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY]
+    )
+
+    if not success:
+        return None
+
+    return base64.b64encode(
+        encoded.tobytes()
+    ).decode("utf-8")
 
 
 # =========================================================
 # GEMINI REQUEST
 # =========================================================
 
-def generate_roast(face_image, model_name):
+def request_gemini(face_image, model_name):
+
+    image_data = make_image_data(face_image)
+
+    if not image_data:
+        print("Image encoding failed.")
+        return None
+
+    url = (
+        f"{API_BASE_URL}/models/"
+        f"{model_name}:generateContent"
+    )
+
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {
+                        "text": ROAST_PROMPT
+                    },
+                    {
+                        "inline_data": {
+                            "mime_type": "image/jpeg",
+                            "data": image_data
+                        }
+                    }
+                ]
+            }
+        ],
+        "generationConfig": {
+            "temperature": 1.2,
+            "maxOutputTokens": 65
+        }
+    }
 
     try:
 
-        resized = cv2.resize(
-            face_image,
-            IMAGE_SIZE,
-            interpolation=cv2.INTER_AREA
+        print("Sending image to Gemini...")
+
+        response = session.post(
+            url,
+            headers={
+                "x-goog-api-key": GEMINI_API_KEY,
+                "Content-Type": "application/json"
+            },
+            json=payload,
+            timeout=PRIMARY_TIMEOUT
         )
 
-        success, encoded_image = cv2.imencode(
-            ".jpg",
-            resized,
-            [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY]
-        )
+        if not response.ok:
 
-        if not success:
-            print("Image encoding failed.")
-            return None
-
-        image_base64 = base64.b64encode(
-            encoded_image.tobytes()
-        ).decode("utf-8")
-
-        url = (
-            f"{API_BASE_URL}/models/"
-            f"{model_name}:generateContent"
-        )
-
-        headers = {
-            "x-goog-api-key": GEMINI_API_KEY,
-            "Content-Type": "application/json"
-        }
-
-        payload = {
-            "contents": [
-                {
-                    "parts": [
-                        {
-                            "text": ROAST_PROMPT
-                        },
-                        {
-                            "inline_data": {
-                                "mime_type": "image/jpeg",
-                                "data": image_base64
-                            }
-                        }
-                    ]
-                }
-            ],
-            "generationConfig": {
-                "temperature": 1.2,
-                "maxOutputTokens": 100
-            }
-        }
-
-        for attempt in range(GEMINI_RETRIES + 1):
+            print(
+                "Gemini API error:",
+                response.status_code
+            )
 
             try:
-
-                print(f"Trying Gemini model: {model_name}")
-
-                response = session.post(
-                    url,
-                    headers=headers,
-                    json=payload,
-                    timeout=(
-                        GEMINI_CONNECT_TIMEOUT,
-                        GEMINI_READ_TIMEOUT
-                    )
-                )
-
-                if response.status_code in (
-                    408, 429, 500, 502, 503, 504
-                ):
-
-                    print(
-                        f"Temporary Gemini error: "
-                        f"{response.status_code}"
-                    )
-
-                    if attempt < GEMINI_RETRIES:
-                        time.sleep(2)
-                        continue
-
-                    return None
-
-                if not response.ok:
-
-                    print(
-                        "Gemini API error:",
-                        response.status_code,
-                        response.text[:1000]
-                    )
-
-                    return None
-
-                data = response.json()
-
-                candidates = data.get("candidates", [])
-
-                if not candidates:
-                    print("Gemini returned no candidates.")
-                    return None
-
-                parts = (
-                    candidates[0]
-                    .get("content", {})
-                    .get("parts", [])
-                )
-
-                roast = " ".join(
-                    part.get("text", "")
-                    for part in parts
-                    if part.get("text")
-                ).strip()
-
-                if not roast:
-                    print("Gemini returned empty text.")
-                    return None
-
-                return roast
-
-            except requests.exceptions.Timeout:
-
+                error_data = response.json()
                 print(
-                    f"Gemini timed out on attempt "
-                    f"{attempt + 1}."
+                    error_data.get("error", {}).get(
+                        "message", ""
+                    )[:300]
                 )
+            except Exception:
+                pass
 
-                if attempt < GEMINI_RETRIES:
-                    time.sleep(2)
+            return None
 
-            except requests.exceptions.RequestException as e:
+        data = response.json()
 
-                print("Gemini connection error:", e)
+        candidates = data.get("candidates", [])
 
-                if attempt < GEMINI_RETRIES:
-                    time.sleep(2)
+        if not candidates:
+            print("Gemini returned no candidates.")
+            return None
 
-            except Exception as e:
+        parts = (
+            candidates[0]
+            .get("content", {})
+            .get("parts", [])
+        )
 
-                print("Gemini response error:", e)
-                return None
+        roast = " ".join(
+            part.get("text", "")
+            for part in parts
+            if part.get("text")
+        ).strip()
 
+        if not roast:
+            print("Gemini returned empty response.")
+            return None
+
+        return roast
+
+    except requests.exceptions.Timeout:
+        print("Gemini timed out.")
+        return None
+
+    except requests.exceptions.RequestException as e:
+        print("Gemini connection error:", str(e)[:250])
         return None
 
     except Exception as e:
-
-        print("Roast generation error:", e)
+        print("Gemini response error:", e)
         return None
 
 
 # =========================================================
-# ROAST WITH AUTOMATIC MODEL FALLBACK
+# GET ROAST
 # =========================================================
 
 def get_roast(face_image):
 
-    if not GEMINI_API_KEY:
-        print("No Gemini API key. Using fallback roast.")
+    if not selected_model:
+        print("Using local roast.")
         return fallback_roast()
 
-    models = get_available_models()
+    print("\nAnalyzing the victim...")
+    print("Gemini model:", selected_model)
 
-    if not models:
-        print("No available Gemini models.")
-        return fallback_roast()
+    roast = request_gemini(
+        face_image,
+        selected_model
+    )
 
-    for model in models:
+    if roast:
+        print("\nAI ROAST:", roast)
+        return roast
 
-        print(f"\nAnalyzing the victim...")
-        print("Gemini model:", model)
-
-        roast = generate_roast(
-            face_image,
-            model
-        )
-
-        if roast:
-            print("\nROAST:", roast)
-            return roast
-
-        print(f"Model {model} failed. Trying next model...")
-
-    print("All Gemini models failed.")
-    print("Using fallback roast.")
-
+    print("Gemini unavailable. Using local roast.")
     return fallback_roast()
 
 
@@ -406,14 +377,12 @@ def detect_faces(frame):
         cv2.COLOR_BGR2GRAY
     )
 
-    faces = face_cascade.detectMultiScale(
+    return face_cascade.detectMultiScale(
         gray,
         scaleFactor=1.2,
         minNeighbors=5,
         minSize=(70, 70)
     )
-
-    return faces
 
 
 def extract_face(frame, face):
@@ -424,16 +393,15 @@ def extract_face(frame, face):
 
     x1 = max(0, x - padding)
     y1 = max(0, y - padding)
-
     x2 = min(frame.shape[1], x + w + padding)
     y2 = min(frame.shape[0], y + h + padding)
 
-    face_image = frame[y1:y2, x1:x2]
+    crop = frame[y1:y2, x1:x2]
 
-    if face_image.size == 0:
+    if crop.size == 0:
         return None
 
-    return face_image.copy()
+    return crop.copy()
 
 
 # =========================================================
@@ -451,7 +419,7 @@ def connect_camera():
 
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
-    for attempt in range(10):
+    for _ in range(8):
 
         if not cap.isOpened():
             break
@@ -462,11 +430,11 @@ def connect_camera():
             print("Camera connected.")
             return cap
 
-        time.sleep(0.5)
+        time.sleep(0.3)
 
     cap.release()
 
-    print("Could not connect to camera.")
+    print("Camera connection failed.")
     return None
 
 
@@ -476,44 +444,39 @@ def connect_camera():
 
 def run_camera(on_roast):
 
+    global selected_model
+
     print("\n====================================")
-    print("       TRASH_TALKER CAMERA")
+    print("         TRASH_TALKER")
     print("====================================")
 
-    if not GEMINI_API_KEY:
-        print("WARNING: GEMINI_API_KEY is not configured.")
+    # Discover models once at startup.
+    selected_model = select_model()
 
     cap = None
+    camera_errors = 0
 
     face_start_time = None
+    last_face_seen = 0
     last_roast_time = 0
 
-    face_present = False
     already_roasted = False
-
-    camera_errors = 0
 
     try:
 
         while True:
 
-            # Connect or reconnect camera.
             if cap is None:
 
                 cap = connect_camera()
 
                 if cap is None:
-                    print(
-                        f"Retrying camera in "
-                        f"{CAMERA_RECONNECT_DELAY} seconds..."
-                    )
-
                     time.sleep(CAMERA_RECONNECT_DELAY)
                     continue
 
                 camera_errors = 0
                 face_start_time = None
-                face_present = False
+                last_face_seen = 0
                 already_roasted = False
 
             success, frame = cap.read()
@@ -529,7 +492,7 @@ def run_camera(on_roast):
 
                 if camera_errors >= MAX_CAMERA_ERRORS:
 
-                    print("Camera stream lost. Reconnecting...")
+                    print("Camera lost. Reconnecting...")
 
                     cap.release()
                     cap = None
@@ -539,14 +502,12 @@ def run_camera(on_roast):
                 continue
 
             camera_errors = 0
+            now = time.time()
 
             faces = detect_faces(frame)
 
-            current_time = time.time()
-
             if len(faces) > 0:
 
-                # Select the largest detected face.
                 face = max(
                     faces,
                     key=lambda item: item[2] * item[3]
@@ -572,32 +533,29 @@ def run_camera(on_roast):
                     2
                 )
 
-                if not face_present:
+                if face_start_time is None:
 
+                    face_start_time = now
                     print("Face detected!")
 
-                    face_start_time = current_time
-                    face_present = True
+                last_face_seen = now
 
-                elapsed = (
-                    current_time - face_start_time
-                    if face_start_time is not None
-                    else 0
+                stable = (
+                    now - face_start_time >= FACE_STABILITY_TIME
                 )
 
-                cooldown_complete = (
-                    current_time - last_roast_time
-                    >= ROAST_COOLDOWN
+                cooldown_done = (
+                    now - last_roast_time >= ROAST_COOLDOWN
                 )
 
                 if (
-                    elapsed >= FACE_STABILITY_TIME
+                    stable
+                    and cooldown_done
                     and not already_roasted
-                    and cooldown_complete
                 ):
 
                     already_roasted = True
-                    last_roast_time = current_time
+                    last_roast_time = now
 
                     face_image = extract_face(
                         frame,
@@ -614,17 +572,15 @@ def run_camera(on_roast):
                                 on_roast(roast)
 
                             except Exception as e:
-                                print(
-                                    "Speech callback error:",
-                                    e
-                                )
+                                print("Speech callback error:", e)
 
             else:
 
-                # Rearm only after the face disappears.
-                if face_present:
+                if (
+                    face_start_time is not None
+                    and now - last_face_seen > FACE_LOST_GRACE
+                ):
 
-                    face_present = False
                     face_start_time = None
                     already_roasted = False
 
@@ -633,15 +589,13 @@ def run_camera(on_roast):
                 frame
             )
 
-            key = cv2.waitKey(1) & 0xFF
-
-            if key == ord("q"):
+            if cv2.waitKey(1) & 0xFF == ord("q"):
                 print("Stopping camera...")
                 break
 
     except KeyboardInterrupt:
 
-        print("\nCamera stopped by user.")
+        print("\nStopped by user.")
 
     except Exception as e:
 

@@ -1,0 +1,8 @@
+
+numpy
+opencv-python
+requests
+sounddevice
+miniaudio
+gTTS
+langdetect
