@@ -1,326 +1,78 @@
+# Project Submission
 
-# 🗑️ Trash_Talker
+## 1. Team details
 
-### The Dustbin That Talks Back!
+- **Team name:** Trasher
+- **Team leader:** Christy Basil Anil
+- **Team members:** Vishnu Velayudhan, Amal S Kumar
+- **College / institution:** St Thomas College Rani, MGM College of Engineering and Technology, CAPE College of Engineering Alappuzha
+- **Contact email or phone (team leader):** +91 7907443522 / magicianchristy@gmail.com
 
-What if a dustbin could react when someone throws waste improperly? What if it could actually talk back, run away, and reward people who dispose of waste correctly?
+## 2. Project overview
 
-**Trash_Talker** is a smart interactive dustbin designed to make waste disposal more engaging. It reacts to user interactions by generating AI-powered trash-talk using Google's Gemini, moving away through a rover mechanism, and expressing itself through servo-controlled lid movements. Proper interaction is rewarded by automatically opening its lid.
+- **Project title:** Trash_Talker
+- **Problem statement:** If someone uses a dustbin improperly, the dustbin doesn't have a chance to react. Well, not anymore! Traditional dustbins simply sit there and collect waste, with no way to respond when someone misuses them or throws garbage carelessly. We wanted to change that by giving a dustbin the ability to sense, react, and—quite literally—talk back.
+- **Proposed solution:** Trash_Talker is an interactive smart dustbin that combines sensors, robotics, a smartphone web interface, and AI-powered humour. It uses Google's Gemini API to generate funny trash-talk responses to user interactions, moves away from users through a four-wheel rover mechanism when triggered, and uses servo-controlled lid movements to express itself. When someone approaches and interacts appropriately, it can reward them by automatically opening its lid. The project transforms an ordinary waste-disposal action into an entertaining interaction with a dustbin that has a personality of its own.
+- **Who benefits from this project?** The dustbin, obviously! But more importantly, Trash_Talker aims to make waste disposal more engaging for students and everyday users, encouraging responsible disposal through humour, interaction, and robotics. It also demonstrates how embedded systems, AI, sensors, and web technologies can be combined to create a playful real-world prototype.
 
----
+## 3. Technical details
 
-## 1. Project Overview
-
-### Problem Statement
-
-If someone uses a dustbin improperly, the dustbin doesn't have a chance to react. Well, not anymore!
-
-### Proposed Solution
-
-Trash_Talker is an interactive smart dustbin that:
-
-- **Trash Talks:** Uses Google's Gemini AI to generate humorous responses to user interactions, delivered through a smartphone web interface.
-- **Runs Away:** Moves away from users who misuse it using a four-wheel rover mechanism.
-- **Rewards Good Behaviour:** Automatically opens its lid using a servo motor when the user approaches appropriately.
-- **Expresses Emotions:** Uses servo-controlled lid movements to imitate talking and expressions.
-
-### Who Benefits?
-
-The dustbin, obviously! But ultimately, the project aims to encourage responsible waste disposal through interaction, robotics and humour.
-
----
-
-## 2. Technical Details
-
-### Hardware Components
-
-| Component | Purpose |
-| --- | --- |
-| Arduino | Main controller |
-| MG90S Servo Motor | Dustbin lid control and expressive movements |
-| Ultrasonic Sensor | Distance measurement and user detection |
-| IR Sensor | Object and proximity detection |
-| DC Gear Motors | Rover movement |
-| Motor Driver (L298N) | Controls the DC motors |
-| 4WD Rover Chassis | Provides mobility to the dustbin |
-| Battery Pack | Powers the hardware system |
-| Smartphone | Hosts the web interface and delivers AI-generated responses |
-
-### Software and Technologies
-
-- Python (if used for the backend)
-- Arduino IDE
-- C / C++
-- HTML, CSS and JavaScript
-- Google Gemini API
-- Web Technologies
-
-### Communication Protocols
-
-- Web-based communication between the backend and smartphone interface.
-- Arduino-to-backend communication through the configured connectivity mechanism.
-- Gemini API integration for AI-generated responses.
-
----
-
-## 3. System Architecture
-
-The system combines robotics, sensor-based detection and artificial intelligence to control the dustbin's behaviour.
-
-```mermaid
-flowchart TD
-    A["Trash_Talker Smart Dustbin"]
-
-    A --> B["Arduino Controller"]
-    A --> C["Rover Mechanism"]
-    A --> D["Web Interface"]
-
-    B --> E["Ultrasonic Sensor"]
-    B --> F["IR Sensor"]
-    B --> G["MG90 Servo Motor"]
-    B --> H["Motor Driver (L298N)"]
-
-    H --> I["DC Gear Motors"]
-    I --> J["4WD Rover Chassis"]
-
-    E --> K["User / Object Detection"]
-    F --> K
-    K --> L["Arduino Control Logic"]
-
-    L --> M{"Behaviour Selected"}
-
-    M -->|Good Behaviour| N["Open Dustbin Lid"]
-    M -->|Improper Interaction| O["Move Away"]
-    M -->|Trash Talk| P["Trigger AI Response"]
-
-    N --> G
-    O --> H
-
-    D <--> Q["Web Backend"]
-    Q <--> R["Google Gemini API"]
-
-    R --> S["AI-Generated Trash Talk"]
-    S --> D
-```
-
----
+- **Hardware / components used:** Arduino development board, MG90S servo motor, ultrasonic sensor, IR sensor, DC gear motors, L298N motor driver, four-wheel-drive rover chassis, battery pack, smartphone, connecting wires, and supporting electronic components.
+- **Software / programming languages / frameworks used:** Arduino IDE, C/C++, HTML, CSS, JavaScript, Google Gemini API, web technologies, and Python (where used for backend or supporting functionality).
+- **Sensors, boards, or modules used:** Arduino controller, ultrasonic sensor for distance measurement and user detection, IR sensor for object/proximity detection, MG90S servo motor for lid and expressive movements, L298N motor driver, DC gear motors, and 4WD rover chassis.
+- **Communication protocols / connectivity (if any):** Web-based communication between the smartphone interface and backend, Gemini API connectivity for AI-generated responses, and the configured communication mechanism between the Arduino controller and the software/backend.
 
 ## 4. Implementation
 
-### How It Works
+Trash_Talker is built around the idea of turning an ordinary dustbin into an interactive character. The physical structure houses the Arduino, sensors, servo mechanism, motor driver, and four-wheel rover chassis. The ultrasonic and IR sensors help detect nearby users and objects, and the Arduino processes these sensor inputs using the programmed control logic to determine when an interaction has taken place and which response should be triggered.
 
-1. **Initialization:** The Arduino, sensors, servo motor and motor driver are initialized.
-2. **User Detection:** The ultrasonic and IR sensors help detect nearby users and objects.
-3. **Interaction Monitoring:** The system monitors user proximity and sensor readings to determine the appropriate response.
-4. **AI Processing:** When a trash-talk response is triggered, the web backend communicates with Google's Gemini API to generate a contextual response.
-5. **Behaviour Response:**
-   - If the interaction is appropriate, the MG90 servo motor opens the dustbin lid.
-   - If the dustbin is used improperly, the system triggers its trash-talk response and movement mechanism.
-   - Gemini generates humorous responses that are delivered through the smartphone web interface.
-6. **Expressive Movements:** The servo motor moves the lid through different positions to imitate talking and expressions.
-7. **Reset:** The system returns to monitoring mode for the next interaction.
+When the system detects an interaction, it can select between different behaviours. For appropriate disposal, the MG90S servo operates the lid, opening it to allow waste to be deposited. For an improper interaction, the programmed response can trigger the rover mechanism to move away while the dustbin delivers its trash-talk. The DC gear motors are controlled through the L298N motor driver, allowing the four-wheel chassis to provide movement.
 
-### Working Flowchart
+The AI interaction is handled through the smartphone web interface and backend. When a trash-talk response is requested, the backend communicates with Google's Gemini API, which generates a humorous response based on the configured prompt. The response is then delivered through the smartphone interface, making the dustbin's roasts AI-generated rather than limited to a fixed set of lines. The prompt can be designed to give Trash_Talker its own sarcastic personality and style.
 
-```mermaid
-flowchart TD
-    A([Start]) --> B["Initialize Arduino and Sensors"]
-    B --> C["Initialize Servo and Motor Driver"]
-    C --> D["Monitor Surroundings"]
+The servo also provides expressive movement, allowing the lid to imitate talking or react while the dustbin is responding. The overall system brings together sensor detection, embedded control, rover movement, servo actuation, web-based interaction, and AI response generation to make the dustbin react in a more entertaining and memorable way.
 
-    D --> E{"User Detected?"}
+## 5. Setup and usage
 
-    E -->|No| D
-    E -->|Yes| F["Process Sensor Readings"]
+The hardware requirements include an Arduino development board, MG90S servo motor, ultrasonic sensor, IR sensor, four-wheel rover chassis, DC gear motors, L298N motor driver, battery pack, connecting wires, smartphone, and materials for constructing the dustbin body. The software requirements include Arduino IDE, the appropriate board support package, a web browser, the project's web application and backend dependencies, and Google Gemini API access. Python 3 is required if it is used by the backend or supporting scripts.
 
-    F --> G{"Select Behaviour"}
+First, assemble the dustbin body and mount the rover chassis, motors, servo, and sensors securely. Connect the ultrasonic sensor, IR sensor, servo motor, and motor driver to the Arduino according to the circuit diagram. Ensure that the motors and servo receive an appropriate power supply and that a common ground is established where required. Next, open the Arduino firmware in Arduino IDE, select the correct board and COM port, configure the pin assignments and connectivity settings, and upload the code.
 
-    G -->|Good Behaviour| H["Open Lid Using MG90 Servo"]
-    H --> I["Allow Waste Disposal"]
-    I --> J["Close Lid"]
+Set up the web application and backend by installing the required dependencies and configuring the necessary connectivity settings. Obtain a Google Gemini API key and configure it securely on the backend. Do not expose the API key in public frontend code or commit it to the repository. Start the backend and web interface using the project's configured commands, then open the interface on a smartphone.
 
-    G -->|Improper Interaction| K["Trigger Trash Talk"]
-    K --> L["Generate Response Using Gemini"]
-    L --> M["Deliver Response Through Phone Web Interface"]
-    M --> N["Move Dustbin Away"]
-
-    J --> D
-    N --> D
-```
-
-### Communication Architecture
-
-```mermaid
-flowchart LR
-    A["User Interaction"] --> B["Phone Web Interface"]
-    B <--> C["Web Backend"]
-
-    C <--> D["Google Gemini API"]
-    D --> E["AI-Generated Response"]
-    E --> B
-
-    F["Arduino Controller"] --> G["MG90 Servo"]
-    F --> H["Motor Driver"]
-    F --> I["Ultrasonic Sensor"]
-    F --> J["IR Sensor"]
-
-    H --> K["DC Gear Motors"]
-    K --> L["Rover Movement"]
-
-    G --> M["Lid Movement"]
-    I --> N["Distance Detection"]
-    J --> O["Proximity Detection"]
-
-    C <--> F
-```
-
----
-
-## 5. Setup and Usage
-
-### Requirements
-
-**Hardware**
-
-- Arduino development board
-- MG90 servo motor
-- Ultrasonic sensor
-- IR sensor
-- 4WD rover chassis
-- DC gear motors
-- L298N motor driver
-- Connecting wires
-- Breadboard / power supply
-- Battery pack
-- Appropriate connectivity hardware for backend communication
-- Smartphone
-
-**Software**
-
-- Arduino IDE
-- Python 3 (if required by the backend)
-- Google Gemini API access
-- Web browser
-- Required backend and web application dependencies
-
-### Installation
-
-**Step 1: Clone the Repository**
-
-```bash
-git clone <repository-url>
-cd Trash_Talker
-```
-
-**Step 2: Configure the Backend**
-
-Install the required backend dependencies according to the project's configuration.
-
-**Step 3: Configure Arduino IDE**
-
-1. Install Arduino IDE.
-2. Select the appropriate Arduino board.
-3. Connect the Arduino to your computer.
-4. Select the correct COM port.
-
-**Step 4: Hardware Connections**
-
-Connect the ultrasonic sensor, IR sensor, MG90 servo motor and motor driver to the Arduino according to the circuit diagram in the `hardware/` folder.
-
-Connect the DC gear motors to the motor driver's output terminals and ensure the power supply is suitable for the motors and servo.
-
-**Step 5: Configure Gemini API**
-
-1. Obtain a Gemini API key.
-2. Configure the API key securely in the backend.
-3. Configure the prompts and response generation logic.
-4. Verify communication with the Gemini API.
-
-**Step 6: Upload the Code**
-
-Upload the Arduino firmware using Arduino IDE.
-
-**Step 7: Run the Web Application**
-
-Start the backend and web application using the appropriate commands.
-
-**Step 8: Test the System**
-
-- Approach the dustbin.
-- Test user and object detection.
-- Check the automatic lid operation.
-- Test servo-controlled talking movements.
-- Test rover movement and direction control.
-- Open the web interface on a smartphone.
-- Test Gemini-generated trash-talk responses.
-- Verify communication between the hardware and web application.
-
-*Note: Update the installation commands, pin configurations, communication settings and filenames according to the actual source code.*
-
----
+Before testing the complete system, verify the individual components. Check that the sensors detect objects, the servo moves to the expected positions, the motor driver controls the rover motors, and the web interface can communicate with the backend and receive Gemini-generated responses. Once these components are functioning, run the complete system and test the different interactions: approach the bin, check detection, test lid operation, trigger trash-talk, and verify the rover movement. The exact installation commands, pin configurations, and communication settings should follow the final project source code and wiring.
 
 ## 6. Demo
 
-### Demo Video
+- **Demo video link:** https://drive.google.com/file/d/1TKdPi75uUsAxelIxcNUn26M3X1KO2rGg/view?usp=sharing
+- **Photos / screenshots:** <img width="1080" height="1440" alt="WhatsApp Image 2026-11-29 at 9 11 12 AM" src="https://github.com/user-attachments/assets/0ded757a-328a-42fd-9b15-8e38435fa6d3" />
+<img width="900" height="1600" alt="WhatsApp Image 2026-11-29 at 9 11 11 AM(1)" src="https://github.com/user-attachments/assets/4d3e4109-e5b9-427a-a208-0600d20bf7c1" />
+<img width="900" height="1600" alt="WhatsApp Image 2026-11-29 at 9 11 11 AM" src="https://github.com/user-attachments/assets/30d9cf79-92e9-4da9-9d5a-18f22c4e05c8" />
+<img width="900" height="1600" alt="WhatsApp Image 2026-11-29 at 9 11 10 AM(1)" src="https://github.com/user-attachments/assets/f181e2bb-1d7e-44ff-a0d0-2e467baee1cb" />
+<img width="960" height="1280" alt="WhatsApp Image 2026-11-29 at 9 11 10 AM" src="https://github.com/user-attachments/assets/efbde55c-3d40-4f0f-8782-16ad0c7b10ed" />
+<img width="720" height="1280" alt="WhatsApp Image 2026-11-29 at 9 11 09 AM" src="https://github.com/user-attachments/assets/3c97dd23-afff-410e-a8d0-0cda1fac07ca" />
 
-https://drive.google.com/file/d/1TKdPi75uUsAxelIxcNUn26M3X1KO2rGg/view?usp=sharing
+- **Circuit diagram / CAD / block diagram:<img width="1536" height="1024" alt="WhatsApp Image 2026-11-29 at 9 11 10 AM" src="https://github.com/user-attachments/assets/417e8dad-3579-457e-8bf1-3eb1db8ec474" />
 
-### Photos and Screenshots
+## 7. Challenges and future improvements
 
-Add project photographs, working demonstrations, rover movement videos and web interface screenshots inside the `media/` folder.
+- **Challenges faced:** Integrating sensor detection, servo control, rover movement, the web interface, and AI response generation into one working prototype; coordinating hardware responses with user interactions; ensuring reliable sensor readings; managing power requirements for the motors and servo; and establishing communication between the hardware, backend, smartphone interface, and Gemini API.
+- **How you addressed them:** The system was divided into separate components so that sensor detection, motor control, servo operation, web communication, and AI response generation could be developed and tested individually. Hardware components were tested before integration, and the control logic was structured to select behaviours based on sensor inputs. The backend handles AI-related requests separately from the Arduino's hardware-control tasks, making the system easier to debug and modify.
+- **What would you improve next?** Future improvements could include better autonomous navigation and obstacle avoidance, more accurate sensor detection, improved waste recognition and segregation, more expressive servo movements, context-aware AI roasts, multilingual responses, an enhanced smartphone interface, system monitoring, interaction statistics, and a more durable mechanical structure suitable for repeated real-world use.
 
-### Circuit Diagram and Block Diagram
+## 8. Credits and references
 
-Add circuit diagrams, Arduino connections, servo motor connections, rover chassis layout and other technical drawings inside the `hardware/` folder.
-
----
-
-## 7. Challenges and Future Improvements
-
-### Challenges Faced
-
-- Integrating multiple sensors with the Arduino.
-- Establishing reliable communication between the hardware and web application.
-- Integrating Gemini API responses into the web interface.
-- Coordinating the dustbin's movement and servo-controlled lid mechanisms.
-- Managing power requirements for the motors and servo.
-- Ensuring reliable operation during repeated user interactions.
-
-### How We Addressed Them
-
-[Describe the solutions and debugging approaches used by your team.]
-
-### Future Improvements
-
-- Improve autonomous navigation and obstacle avoidance.
-- Add more expressive servo-controlled movements.
-- Improve AI-generated responses using more contextual prompts.
-- Enhance the smartphone web interface with additional controls.
-- Introduce waste segregation capabilities.
-- Add usage statistics and smart waste monitoring.
-
----
-
-## 8. Credits and References
+The project uses Arduino documentation, Google Gemini API documentation, and relevant documentation and resources for web development, embedded programming, sensors, servo motors, motor drivers, and robotics. Libraries, tutorials, datasets, code examples, and open-source projects used during development should be listed and credited here.
 
 - Arduino documentation: https://docs.arduino.cc/
 - Google Gemini API documentation: https://ai.google.dev/gemini-api/docs
 - Python documentation: https://docs.python.org/3/
-- HTML documentation: https://developer.mozilla.org/en-US/docs/Web/HTML
-- JavaScript documentation: https://developer.mozilla.org/en-US/docs/Web/JavaScript
-
-Add any additional tutorials, libraries, datasets, and open-source resources used during development.
-
----
+- HTML: https://developer.mozilla.org/en-US/docs/Web/HTML
+- JavaScript: https://developer.mozilla.org/en-US/docs/Web/JavaScript
 
 ## 9. Declaration
 
-We hereby declare that **Trash_Talker** is our team's original work. All third-party libraries, tools, APIs, tutorials, and resources used in the development of this project are appropriately acknowledged and credited.
+We confirm that Trash_Talker is our team's project work and that any third-party libraries, tools, APIs, tutorials, code examples, and other resources used in its development have been appropriately acknowledged and credited.
 
-**Team Leader:** Christy Basil Anil
-
-**Date:** 29 November 2026
-
----
-
-### Let's make waste disposal less boring, one roast at a time! 🗑️
+- **Team leader name:** Christy Basil Anil
+- **Date:** 29 November 2026
