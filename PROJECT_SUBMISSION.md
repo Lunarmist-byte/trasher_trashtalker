@@ -217,7 +217,7 @@ python main.py
 ## 6. Demo
 
 ### Demo Video
-[Add demo video link here]
+https://drive.google.com/file/d/1TKdPi75uUsAxelIxcNUn26M3X1KO2rGg/view?usp=sharing
 
 ### Photos and Screenshots
 Add project photographs, working demonstrations, and screenshots inside the `media/` folder.
