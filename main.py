@@ -5,19 +5,21 @@ from talk import speak
 
 def handle_roast(roast):
 
-    print("\n" + "=" * 40)
-    print("DUSTBIN ROASTING")
-    print("=" * 40)
+    print("\n" + "=" * 45)
+    print("          DUSTBIN ROASTING")
+    print("=" * 45)
 
-    print("DUSTBIN:", roast)
+    print("\nTRASH_TALKER:", roast)
 
     speak(roast)
 
 
 if __name__ == "__main__":
 
-    print("====================================")
-    print("       TRASH_TALKER STARTING")
-    print("====================================")
+    print("=" * 45)
+    print("          TRASH_TALKER")
+    print("=" * 45)
+
+    print("Starting camera and roast system...")
 
     run_camera(handle_roast)
