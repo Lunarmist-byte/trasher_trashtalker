@@ -45,6 +45,8 @@ Before testing the complete system, verify the individual components. Check that
 ## 6. Demo
 
 - **Demo video link:** https://drive.google.com/file/d/1TKdPi75uUsAxelIxcNUn26M3X1KO2rGg/view?usp=sharing
+- https://youtube.com/shorts/nsUvOfKuquQ?si=YbZlrEUOy7YBmtZ4
+- https://www.instagram.com/reel/DgTrCu_yDXw/?cnvx=MW9lYjM5enRyOGY2MQ==
 - **Photos / screenshots:** <img width="1080" height="1440" alt="WhatsApp Image 2026-11-29 at 9 11 12 AM" src="https://github.com/user-attachments/assets/0ded757a-328a-42fd-9b15-8e38435fa6d3" />
 <img width="900" height="1600" alt="WhatsApp Image 2026-11-29 at 9 11 11 AM(1)" src="https://github.com/user-attachments/assets/4d3e4109-e5b9-427a-a208-0600d20bf7c1" />
 <img width="900" height="1600" alt="WhatsApp Image 2026-11-29 at 9 11 11 AM" src="https://github.com/user-attachments/assets/30d9cf79-92e9-4da9-9d5a-18f22c4e05c8" />
